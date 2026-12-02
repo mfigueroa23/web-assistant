@@ -74,14 +74,20 @@ def test_every_vex_statement_justifies_why_the_image_is_not_affected():
             assert statement["justification"] and statement["impact_statement"]
 
 
-def test_vex_statements_accept_the_unfixed_openssl_cves():
-    # Remove this test with the statements once Alpine 3.24 ships openssl 3.5.9-r1.
-    product = "pkg:apk/alpine/openssl@3.5.9-r0?os_name=alpine&os_version=3.24"
-    for cve in ("CVE-2026-107496", "CVE-2026-88822", "CVE-2026-88823", "CVE-2026-95691", "CVE-2026-95692"):
-        document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
-        assert document["@id"].endswith(f"/.github/vex/{cve}.json")
-        [statement] = document["statements"]
-        assert statement["vulnerability"]["name"] == cve
-        assert statement["products"] == [{"@id": product}]
-        assert statement["justification"] == "vulnerable_code_not_in_execute_path"
-        assert "openssl 3.5.9-r1" in statement["impact_statement"]
+def test_no_vex_statement_covers_openssl_since_alpine_ships_the_fixes():
+    # apk upgrade installs openssl 3.5.10-r0, which fixes every OpenSSL CVE accepted before.
+    for path in (ROOT / ".github" / "vex").glob("*.json"):
+        for statement in json.loads(path.read_text())["statements"]:
+            for product in statement["products"]:
+                assert not product["@id"].startswith("pkg:apk/alpine/openssl@"), path.name
+
+
+def test_vex_statement_accepts_the_busybox_cve_fixed_by_alpine():
+    # Remove this test with the statement once Docker Scout knows the fix in busybox 1.37.0-r32.
+    cve = "CVE-2026-140044"
+    document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
+    assert document["@id"].endswith(f"/.github/vex/{cve}.json")
+    [statement] = document["statements"]
+    assert statement["vulnerability"]["name"] == cve
+    assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
+    assert statement["justification"] == "vulnerable_code_not_present"
