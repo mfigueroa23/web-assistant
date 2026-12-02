@@ -1,6 +1,6 @@
 [project]
 name = "web-assistant"
-version = "1.0.1"
+version = "1.0.2"
 license = "Apache-2.0"
 authors = [
     { name = "Marco Antonio Figueroa Sanchez", email = "marcofigueroa23@icloud.com" },
