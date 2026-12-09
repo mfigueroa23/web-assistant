@@ -35,6 +35,14 @@ def test_release_builds_each_platform_on_its_native_runner_without_qemu():
     assert "platforms: linux/${{ matrix.arch }}" in package
 
 
+def test_release_rebuilds_the_final_stage_so_apk_upgrade_installs_the_latest_alpine_fixes():
+    # A cached `apk upgrade` layer keeps the packages of the first build: only the build stage may come from the cache.
+    package = job(RELEASE, "package")
+    assert "no-cache-filters: runtime" in package
+    assert "cache-from: type=gha,scope=release-${{ matrix.arch }}" in package
+    final = re.findall(r"^FROM (.+)$", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[-1]
+    assert final.endswith(" AS runtime")
+
 def test_release_publishes_only_the_commit_tag_before_the_scan():
     package, merge = job(RELEASE, "package"), job(RELEASE, "merge")
     assert "push-by-digest=true" in package and "tags:" not in package
