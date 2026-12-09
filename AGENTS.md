@@ -14,14 +14,17 @@ using alembic for database migrations and FastAPI as the api framework.
 - The project has a knowledge base in JIRA and Confluence under the key `VTA`, and the user must review any
   resource before it is created in JIRA or Confluence.
 - A request for new development must be turned into user stories (there can be more than 1) in JIRA
-  following this format (`[]` must be lists):
+  following this format:
   ```
   As a <role> I want <feature> so that <benefit>
 
   ## Acceptance criteria
-  [] <acceptance criterion 1>
-  [] <acceptance criterion N>
+  - [ ] <acceptance criterion 1>
+  - [ ] <acceptance criterion N>
   ```
+- Acceptance criteria must be JIRA checkboxes (task list items), never plain text or bullet lists. Markdown
+  `[ ]` is stored as literal text, so the description must be sent as HTML with a task list:
+  `<ul data-type="task-list"><li data-type="task-item"><input type="checkbox"> <criterion></li></ul>`.
 - A user story must have these ticket properties:
   - Priority
   - Label (e.g. `web`, `whatsapp`, `google`, etc.) - it can have more than 1, plus the system it belongs to
