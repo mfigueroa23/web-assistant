@@ -91,3 +91,14 @@ def test_vex_statement_accepts_the_busybox_cve_fixed_by_alpine():
     assert statement["vulnerability"]["name"] == cve
     assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
     assert statement["justification"] == "vulnerable_code_not_present"
+
+
+def test_vex_statement_accepts_the_unfixed_sqlite_cve_installed_by_alpine():
+    # Remove this test with the statement once Alpine 3.24 ships a fixed sqlite, which apk upgrade then installs.
+    cve = "CVE-2026-119586"
+    document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
+    assert document["@id"].endswith(f"/.github/vex/{cve}.json")
+    [statement] = document["statements"]
+    assert statement["vulnerability"]["name"] == cve
+    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r0?os_name=alpine&os_version=3.24"}]
+    assert statement["justification"] == "vulnerable_code_not_in_execute_path"
