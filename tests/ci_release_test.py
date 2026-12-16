@@ -103,15 +103,15 @@ def test_vex_statement_accepts_the_busybox_cve_fixed_by_alpine():
     assert statement["justification"] == "vulnerable_code_not_present"
 
 
-def test_vex_statement_accepts_the_unfixed_sqlite_cve_installed_by_alpine():
-    # Remove this test with the statement once Alpine 3.24 ships a fixed sqlite, which apk upgrade then installs.
+def test_vex_statement_accepts_the_sqlite_cve_fixed_by_alpine():
+    # Remove this test with the statement once Docker Scout knows the fix in sqlite 3.54.1-r1.
     cve = "CVE-2026-119586"
     document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
     assert document["@id"].endswith(f"/.github/vex/{cve}.json")
     [statement] = document["statements"]
     assert statement["vulnerability"]["name"] == cve
-    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r0?os_name=alpine&os_version=3.24"}]
-    assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r1?os_name=alpine&os_version=3.24"}]
+    assert statement["justification"] == "vulnerable_code_not_present"
 
 
 ORJSON_SCOUT_CVES = ("CVE-2026-111182", "CVE-2026-111189", "CVE-2026-120506")
