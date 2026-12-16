@@ -139,3 +139,16 @@ def test_osv_scanner_ignores_the_unfixed_orjson_cves_until_their_review_date():
     for cve in ORJSON_OSV_CVES:
         assert "LangSmith" in ignored[cve]["reason"]
         assert isinstance(ignored[cve]["effectiveUntil"], date) and ignored[cve]["effectiveUntil"] > date(2026, 12, 16)
+
+
+def test_vex_statements_accept_the_unfixed_busybox_cves_the_api_never_runs():
+    # Remove this test with the statements once Alpine 3.24 ships a fixed busybox, which apk upgrade then installs.
+    # The API never runs awk or a shell (see the exec-form CMD and no-process tests in tests/runtime_test.py).
+    for cve, applet in (("CVE-2026-38753", "awk"), ("CVE-2026-38754", "ash")):
+        document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
+        assert document["@id"].endswith(f"/.github/vex/{cve}.json")
+        [statement] = document["statements"]
+        assert statement["vulnerability"]["name"] == cve
+        assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
+        assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+        assert applet in statement["impact_statement"]
