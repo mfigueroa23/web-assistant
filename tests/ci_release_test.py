@@ -1,5 +1,7 @@
 import json
 import re
+import tomllib
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -101,12 +103,52 @@ def test_vex_statement_accepts_the_busybox_cve_fixed_by_alpine():
     assert statement["justification"] == "vulnerable_code_not_present"
 
 
-def test_vex_statement_accepts_the_unfixed_sqlite_cve_installed_by_alpine():
-    # Remove this test with the statement once Alpine 3.24 ships a fixed sqlite, which apk upgrade then installs.
+def test_vex_statement_accepts_the_sqlite_cve_fixed_by_alpine():
+    # Remove this test with the statement once Docker Scout knows the fix in sqlite 3.54.1-r1.
     cve = "CVE-2026-119586"
     document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
     assert document["@id"].endswith(f"/.github/vex/{cve}.json")
     [statement] = document["statements"]
     assert statement["vulnerability"]["name"] == cve
-    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r0?os_name=alpine&os_version=3.24"}]
-    assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r1?os_name=alpine&os_version=3.24"}]
+    assert statement["justification"] == "vulnerable_code_not_present"
+
+
+ORJSON_SCOUT_CVES = ("CVE-2026-111182", "CVE-2026-111189", "CVE-2026-120506")
+ORJSON_OSV_CVES = ("CVE-2026-111182", "CVE-2026-111186", "CVE-2026-111189", "CVE-2026-120506")
+
+
+def test_vex_statements_accept_the_unfixed_orjson_cves_reported_by_docker_scout():
+    # Remove this test with the statements once orjson ships a fix. Only LangSmith tracing calls orjson, and the
+    # image never enables it (see tests/orjson_test.py).
+    for cve in ORJSON_SCOUT_CVES:
+        document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
+        assert document["@id"].endswith(f"/.github/vex/{cve}.json")
+        [statement] = document["statements"]
+        assert statement["vulnerability"]["name"] == cve
+        assert statement["products"] == [{"@id": "pkg:pypi/orjson@3.13.0"}]
+        assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+        assert "LangSmith" in statement["impact_statement"]
+
+
+def test_osv_scanner_ignores_the_unfixed_orjson_cves_until_their_review_date():
+    # Remove these entries with the VEX statements once orjson ships a fix.
+    config = tomllib.loads((ROOT / "osv-scanner.toml").read_text())
+    ignored = {entry["id"]: entry for entry in config["IgnoredVulns"]}
+    assert set(ORJSON_OSV_CVES) <= set(ignored)
+    for cve in ORJSON_OSV_CVES:
+        assert "LangSmith" in ignored[cve]["reason"]
+        assert isinstance(ignored[cve]["effectiveUntil"], date) and ignored[cve]["effectiveUntil"] > date(2026, 12, 16)
+
+
+def test_vex_statements_accept_the_unfixed_busybox_cves_the_api_never_runs():
+    # Remove this test with the statements once Alpine 3.24 ships a fixed busybox, which apk upgrade then installs.
+    # The API never runs awk or a shell (see the exec-form CMD and no-process tests in tests/runtime_test.py).
+    for cve, applet in (("CVE-2026-38753", "awk"), ("CVE-2026-38754", "ash")):
+        document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
+        assert document["@id"].endswith(f"/.github/vex/{cve}.json")
+        [statement] = document["statements"]
+        assert statement["vulnerability"]["name"] == cve
+        assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
+        assert statement["justification"] == "vulnerable_code_not_in_execute_path"
+        assert applet in statement["impact_statement"]

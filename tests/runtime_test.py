@@ -1,3 +1,4 @@
+import ast
 import re
 import sys
 import tomllib
@@ -47,3 +48,38 @@ def test_the_final_image_has_no_pip_nor_sqlite_module():
         "/usr/local/lib/python3.15/lib-dynload/_sqlite3",
     ):
         assert path in final, f"the final stage does not remove {path}"
+
+
+def test_the_final_image_disables_langsmith_tracing():
+    # Only LangSmith tracing calls orjson, whose unfixed CVEs are accepted in .github/vex (see tests/orjson_test.py).
+    final = re.split(r"^FROM ", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[-1]
+    assert re.search(r"^\s*LANGSMITH_TRACING=false\b", final, flags = re.MULTILINE)
+
+
+def test_the_final_image_starts_the_api_without_a_shell():
+    # The busybox ash CVE accepted in .github/vex needs a shell: the exec form runs fastapi directly.
+    final = re.split(r"^FROM ", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[-1]
+    commands = re.findall(r"^(CMD|ENTRYPOINT)\s+(.*)$", final, flags = re.MULTILINE)
+    assert commands == [("CMD", '["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]')]
+
+
+SPAWNING_MODULES = {"subprocess", "pty", "multiprocessing"}
+SPAWNING_CALLS = re.compile(r"^(os\.(system|popen|exec\w*|spawn\w*|posix_spawn\w*|fork\w*)|asyncio\.create_subprocess_\w+)$")
+
+
+def test_the_api_code_never_spawns_processes():
+    # The busybox awk and ash CVEs accepted in .github/vex need the API to run awk or a shell.
+    for path in [ROOT / "main.py", *sorted((ROOT / "src").rglob("*.py"))]:
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Import):
+                modules = {alias.name.split(".")[0] for alias in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                modules = {(node.module or "").split(".")[0]}
+                assert not (node.module in ("os", "asyncio") and any(
+                    SPAWNING_CALLS.match(f"{node.module}.{alias.name}") for alias in node.names
+                )), f"{path.name} imports a process-spawning function"
+            else:
+                modules = set()
+                if isinstance(node, ast.Call):
+                    assert not SPAWNING_CALLS.match(ast.unparse(node.func)), f"{path.name} spawns a process"
+            assert not modules & SPAWNING_MODULES, f"{path.name} imports {modules & SPAWNING_MODULES}"
