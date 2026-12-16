@@ -1,0 +1,24 @@
+# Vulnerabilities accepted in uv.lock. Each entry needs a reason and an effectiveUntil date, after which the
+# Security workflow reports it again and the acceptance must be reviewed.
+
+# orjson 3.13.0 (VTA-6): no fixed release exists. Only LangSmith tracing calls orjson and the API never enables
+# it; see the VEX statements in .github/vex and tests/orjson_test.py. Remove these entries once orjson ships a fix.
+[[IgnoredVulns]]
+id = "CVE-2026-111182"
+effectiveUntil = 2027-03-16
+reason = "orjson.loads hash-collision key substitution. Unfixed upstream; only LangSmith tracing calls orjson and it is disabled."
+
+[[IgnoredVulns]]
+id = "CVE-2026-111186"
+effectiveUntil = 2027-03-16
+reason = "orjson.dumps heap overflow with mixed arrays. Unfixed upstream; only LangSmith tracing calls orjson and it is disabled."
+
+[[IgnoredVulns]]
+id = "CVE-2026-111189"
+effectiveUntil = 2027-03-16
+reason = "orjson.loads use-after-free on a released memoryview. Unfixed upstream; only LangSmith tracing calls orjson and it is disabled."
+
+[[IgnoredVulns]]
+id = "CVE-2026-120506"
+effectiveUntil = 2027-03-16
+reason = "orjson.dumps out-of-bounds write closing nested arrays. Unfixed upstream; only LangSmith tracing calls orjson and it is disabled."
