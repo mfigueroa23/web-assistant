@@ -30,8 +30,10 @@ RUN apk upgrade --no-cache \
            /usr/local/lib/python3.15/lib-dynload/_sqlite3*.so \
  && addgroup -S app \
  && adduser -S -G app -H app
+# LangSmith tracing is the only caller of orjson, whose unfixed CVEs are accepted in .github/vex.
 ENV PATH=/app/.venv/bin:$PATH \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    LANGSMITH_TRACING=false
 WORKDIR /app
 COPY --from=build /app/.venv ./.venv
 COPY main.py ./
