@@ -4,7 +4,7 @@ FROM ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b98
 
 # pyyaml, zstandard and websockets publish no wheels for Python 3.15 yet, so they are compiled here. The compiler
 # stays in this stage and never reaches the final image.
-FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd AS build
+FROM python:3.15-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS build
 RUN apk add --no-cache build-base
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -16,11 +16,12 @@ RUN uv sync --locked --no-dev --no-install-project
 
 # Same base image as the build stage, so the virtual environment's interpreter links stay valid. Migrations are not
 # run here: the Release workflow applies them before deploying.
+# Alpine 3.25 ships the busybox, musl and sqlite fixes that Docker Scout knows, so they need no VEX statement.
 # Alpine fixes published after the base image, and no pip (its ensurepip wheel included): the API runs from the
 # virtual environment and pip only vendors vulnerable msgpack, urllib3 and setuptools. Without the _sqlite3 module
-# the sqlite library can never be loaded (the API uses PostgreSQL; see .github/vex). The Release workflow never takes
+# the sqlite library can never be loaded (the API uses PostgreSQL). The Release workflow never takes
 # this stage from the layer cache, so `apk upgrade` always installs the latest Alpine fixes.
-FROM python:3.15-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd AS runtime
+FROM python:3.15-alpine3.25@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b AS runtime
 RUN apk upgrade --no-cache \
  && rm -rf /usr/local/lib/python3.15/site-packages/pip \
            /usr/local/lib/python3.15/site-packages/pip-*.dist-info \

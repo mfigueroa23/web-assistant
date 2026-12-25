@@ -84,34 +84,17 @@ def test_every_vex_statement_justifies_why_the_image_is_not_affected():
             assert statement["justification"] and statement["impact_statement"]
 
 
-def test_no_vex_statement_covers_openssl_since_alpine_ships_the_fixes():
-    # apk upgrade installs openssl 3.5.10-r0, which fixes every OpenSSL CVE accepted before.
+def test_no_vex_statement_covers_an_alpine_package():
+    # The image runs on Alpine 3.25, whose busybox, musl, sqlite and openssl fixes Docker Scout knows. A new Alpine CVE
+    # must be fixed by apk upgrade or a newer base image before it is accepted with a VEX statement.
     for path in (ROOT / ".github" / "vex").glob("*.json"):
         for statement in json.loads(path.read_text())["statements"]:
             for product in statement["products"]:
-                assert not product["@id"].startswith("pkg:apk/alpine/openssl@"), path.name
+                assert not product["@id"].startswith("pkg:apk/alpine/"), path.name
 
 
-def test_vex_statement_accepts_the_busybox_cve_fixed_by_alpine():
-    # Remove this test with the statement once Docker Scout knows the fix in busybox 1.37.0-r32.
-    cve = "CVE-2026-140044"
-    document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
-    assert document["@id"].endswith(f"/.github/vex/{cve}.json")
-    [statement] = document["statements"]
-    assert statement["vulnerability"]["name"] == cve
-    assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
-    assert statement["justification"] == "vulnerable_code_not_present"
-
-
-def test_vex_statement_accepts_the_sqlite_cve_fixed_by_alpine():
-    # Remove this test with the statement once Docker Scout knows the fix in sqlite 3.54.1-r1.
-    cve = "CVE-2026-119586"
-    document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
-    assert document["@id"].endswith(f"/.github/vex/{cve}.json")
-    [statement] = document["statements"]
-    assert statement["vulnerability"]["name"] == cve
-    assert statement["products"] == [{"@id": "pkg:apk/alpine/sqlite@3.54.1-r1?os_name=alpine&os_version=3.24"}]
-    assert statement["justification"] == "vulnerable_code_not_present"
+def test_vex_statements_are_only_the_unfixed_orjson_cves():
+    assert sorted(path.stem for path in (ROOT / ".github" / "vex").glob("*.json")) == sorted(ORJSON_CVES)
 
 
 ORJSON_CVES = ("CVE-2026-111182", "CVE-2026-111186", "CVE-2026-111189", "CVE-2026-120506")
@@ -138,16 +121,3 @@ def test_osv_scanner_ignores_the_unfixed_orjson_cves_until_their_review_date():
     for cve in ORJSON_CVES:
         assert "LangSmith" in ignored[cve]["reason"]
         assert isinstance(ignored[cve]["effectiveUntil"], date) and ignored[cve]["effectiveUntil"] > date(2026, 12, 16)
-
-
-def test_vex_statements_accept_the_unfixed_busybox_cves_the_api_never_runs():
-    # Remove this test with the statements once Alpine 3.24 ships a fixed busybox, which apk upgrade then installs.
-    # The API never runs awk or a shell (see the exec-form CMD and no-process tests in tests/runtime_test.py).
-    for cve, applet in (("CVE-2026-38753", "awk"), ("CVE-2026-38754", "ash")):
-        document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
-        assert document["@id"].endswith(f"/.github/vex/{cve}.json")
-        [statement] = document["statements"]
-        assert statement["vulnerability"]["name"] == cve
-        assert statement["products"] == [{"@id": "pkg:apk/alpine/busybox@1.37.0-r32?os_name=alpine&os_version=3.24"}]
-        assert statement["justification"] == "vulnerable_code_not_in_execute_path"
-        assert applet in statement["impact_statement"]
