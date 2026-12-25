@@ -34,14 +34,22 @@ def test_rf06_rf08_la_imagen_es_python_3_15_alpine_sin_compilador_en_la_etapa_fi
     stages = re.split(r"^FROM ", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[1:]
     python_stages = [stage for stage in stages if stage.startswith("python:")]
     assert len(python_stages) == 2
-    assert all(re.match(r"python:3\.15-alpine@sha256:[0-9a-f]{64}", stage) for stage in python_stages)
+    assert all(re.match(r"python:3\.15-alpine3\.25@sha256:[0-9a-f]{64}", stage) for stage in python_stages)
     build, final = python_stages
     assert "build-base" in build and "build-base" not in final
 
 
+def test_both_python_stages_use_the_same_alpine_3_25_image():
+    # Alpine 3.25 ships the busybox, musl and sqlite fixes that Docker Scout knows, so they need no VEX statement. The
+    # final stage must be the build stage's image, or the virtual environment's interpreter links break.
+    images = re.findall(r"^FROM (python:\S+) AS", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)
+    assert len(images) == 2 and images[0] == images[1]
+    assert images[0].startswith("python:3.15-alpine3.25@sha256:")
+
+
 def test_the_final_image_has_no_pip_nor_sqlite_module():
     # pip and its ensurepip wheel vendor msgpack, urllib3 and setuptools, which the API never uses; without the _sqlite3
-    # module the sqlite library cannot be loaded (see the VEX statements in .github/vex).
+    # module the sqlite library cannot be loaded (the API uses PostgreSQL).
     final = re.split(r"^FROM ", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[-1]
     for path in (
         "/usr/local/lib/python3.15/site-packages/pip", "/usr/local/lib/python3.15/ensurepip", "/usr/local/bin/pip",
@@ -57,7 +65,7 @@ def test_the_final_image_disables_langsmith_tracing():
 
 
 def test_the_final_image_starts_the_api_without_a_shell():
-    # The busybox ash CVE accepted in .github/vex needs a shell: the exec form runs fastapi directly.
+    # No shell is involved: the exec form runs fastapi directly, so shell CVEs in busybox cannot be reached.
     final = re.split(r"^FROM ", (ROOT / "Dockerfile").read_text(), flags = re.MULTILINE)[-1]
     commands = re.findall(r"^(CMD|ENTRYPOINT)\s+(.*)$", final, flags = re.MULTILINE)
     assert commands == [("CMD", '["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]')]
@@ -68,7 +76,7 @@ SPAWNING_CALLS = re.compile(r"^(os\.(system|popen|exec\w*|spawn\w*|posix_spawn\w
 
 
 def test_the_api_code_never_spawns_processes():
-    # The busybox awk and ash CVEs accepted in .github/vex need the API to run awk or a shell.
+    # busybox CVEs in awk, ash or wget can only be reached if the API runs a process.
     for path in [ROOT / "main.py", *sorted((ROOT / "src").rglob("*.py"))]:
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Import):
