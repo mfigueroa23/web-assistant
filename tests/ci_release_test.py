@@ -114,14 +114,13 @@ def test_vex_statement_accepts_the_sqlite_cve_fixed_by_alpine():
     assert statement["justification"] == "vulnerable_code_not_present"
 
 
-ORJSON_SCOUT_CVES = ("CVE-2026-111182", "CVE-2026-111189", "CVE-2026-120506")
-ORJSON_OSV_CVES = ("CVE-2026-111182", "CVE-2026-111186", "CVE-2026-111189", "CVE-2026-120506")
+ORJSON_CVES = ("CVE-2026-111182", "CVE-2026-111186", "CVE-2026-111189", "CVE-2026-120506")
 
 
-def test_vex_statements_accept_the_unfixed_orjson_cves_reported_by_docker_scout():
+def test_vex_statements_accept_the_unfixed_orjson_cves():
     # Remove this test with the statements once orjson ships a fix. Only LangSmith tracing calls orjson, and the
     # image never enables it (see tests/orjson_test.py).
-    for cve in ORJSON_SCOUT_CVES:
+    for cve in ORJSON_CVES:
         document = json.loads((ROOT / ".github" / "vex" / f"{cve}.json").read_text())
         assert document["@id"].endswith(f"/.github/vex/{cve}.json")
         [statement] = document["statements"]
@@ -135,8 +134,8 @@ def test_osv_scanner_ignores_the_unfixed_orjson_cves_until_their_review_date():
     # Remove these entries with the VEX statements once orjson ships a fix.
     config = tomllib.loads((ROOT / "osv-scanner.toml").read_text())
     ignored = {entry["id"]: entry for entry in config["IgnoredVulns"]}
-    assert set(ORJSON_OSV_CVES) <= set(ignored)
-    for cve in ORJSON_OSV_CVES:
+    assert set(ORJSON_CVES) <= set(ignored)
+    for cve in ORJSON_CVES:
         assert "LangSmith" in ignored[cve]["reason"]
         assert isinstance(ignored[cve]["effectiveUntil"], date) and ignored[cve]["effectiveUntil"] > date(2026, 12, 16)
 
